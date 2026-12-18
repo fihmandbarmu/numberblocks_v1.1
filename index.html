@@ -257,7 +257,7 @@
                 Numberblocks 3D:<br><span class="text-red-500">1,999 Ones Hide &amp; Seek!</span>
             </h1>
             <p class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
-                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!) and the remaining Ones <strong>run away</strong>—catch them before they escape! Press <strong>M</strong> anytime for the <strong>World Map</strong>.
+                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Click a lettered block or walk into it to collect it. Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!) and the remaining Ones <strong>run away</strong>—catch them before they escape! Press <strong>M</strong> anytime for the <strong>World Map</strong>.
             </p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700 bg-slate-100 p-3 rounded-2xl mb-5 text-left">
                 <div>🌻 Sunny Meadow</div>
@@ -898,7 +898,30 @@
         scene.add(runawayGroup);
 
         const oneCubeGeom = new THREE.BoxGeometry(2.2, 2.2, 2.2);
-        const oneMat = new THREE.MeshStandardMaterial({ color: 0xef2323, roughness: 0.25 });
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const oneMaterials = Array.from({ length: alphabet.length * 2 }, (_, index) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const letter = index < alphabet.length
+                ? alphabet[index]
+                : alphabet[index - alphabet.length].toLowerCase();
+            ctx.fillStyle = '#ef2323';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.font = 'bold 184px "Fredoka", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineWidth = 18;
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#7f1d1d';
+            ctx.strokeText(letter, 128, 132);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(letter, 128, 132);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.25 });
+        });
         const runawayMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xd97706, emissiveIntensity: 0.25, roughness: 0.25 });
 
         function spawnAllHidingOnes() {
@@ -918,11 +941,13 @@
                 for (let i = 0; i < zDef.count; i++) {
                     const x = zDef.xMin + 35 + rand() * (zDef.xMax - zDef.xMin - 70);
                     const z = zDef.zMin + 35 + rand() * (zDef.zMax - zDef.zMin - 70);
-                    const mesh = new THREE.Mesh(oneCubeGeom, oneMat);
+                    const letterIndex = (idCounter - 1) % alphabet.length;
+                    const caseOffset = idCounter % 2 === 0 ? alphabet.length : 0;
+                    const mesh = new THREE.Mesh(oneCubeGeom, oneMaterials[letterIndex + caseOffset]);
                     mesh.position.set(x, 1.2, z);
                     mesh.castShadow = true;
                     hidingGroup.add(mesh);
-                    hidingOnes.push({
+                    const one = {
                         id: idCounter++,
                         zoneId: zDef.id,
                         x,
@@ -930,7 +955,9 @@
                         collected: false,
                         mesh,
                         phase: rand() * Math.PI * 2
-                    });
+                    };
+                    mesh.userData.hidingOne = one;
+                    hidingOnes.push(one);
                 }
             });
         }
@@ -1088,6 +1115,25 @@
                 row.innerHTML = `<span>${zDef.icon} ${zDef.name.split(' ')[0]}</span><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800">${leftInZone}</span>`;
                 zoneTrackerBodyEl.appendChild(row);
             });
+        }
+
+        function collectHidingOne(one) {
+            if (one.collected) return;
+            one.collected = true;
+            hidingGroup.remove(one.mesh);
+            state.count += 1;
+            state.onesFound += 1;
+            rebuildPlayerMesh();
+            sfx.playCollect(state.count);
+            spawnFloatingText('+1!', '#ef2323');
+            equationPillEl.textContent = `${state.count - 1} + 1 = ${state.count}!`;
+            updateHud();
+
+            if (state.onesFound >= TOTAL_ONES && !state.celebrating) {
+                state.celebrating = true;
+                sfx.playHundredFanfare();
+                document.getElementById('victory-modal').classList.remove('hidden');
+            }
         }
 
         function updateJumpDots() {
@@ -1294,6 +1340,21 @@
         let isDraggingCam = false;
         let lastPointerX = 0;
         let lastPointerY = 0;
+        const clickRaycaster = new THREE.Raycaster();
+        const clickPointer = new THREE.Vector2();
+
+        canvas.addEventListener('click', e => {
+            if (!state.started || state.mapOpen) return;
+            const rect = canvas.getBoundingClientRect();
+            clickPointer.set(
+                ((e.clientX - rect.left) / rect.width) * 2 - 1,
+                -((e.clientY - rect.top) / rect.height) * 2 + 1
+            );
+            clickRaycaster.setFromCamera(clickPointer, camera);
+            const hit = clickRaycaster.intersectObjects(hidingGroup.children, false)[0];
+            const one = hit?.object.userData.hidingOne;
+            if (one) collectHidingOne(one);
+        });
 
         function triggerJump() {
             if (!state.started || state.mapOpen) return;
@@ -1611,21 +1672,7 @@
                     o.mesh.rotation.y += dt * 1.5;
 
                     if (Math.hypot(player.x - o.x, player.z - o.z) < 4.5 && player.y < 6) {
-                        o.collected = true;
-                        hidingGroup.remove(o.mesh);
-                        state.count += 1;
-                        state.onesFound += 1;
-                        rebuildPlayerMesh();
-                        sfx.playCollect(state.count);
-                        spawnFloatingText('+1!', '#ef2323');
-                        equationPillEl.textContent = `${state.count - 1} + 1 = ${state.count}!`;
-                        updateHud();
-
-                        if (state.onesFound >= TOTAL_ONES && !state.celebrating) {
-                            state.celebrating = true;
-                            sfx.playHundredFanfare();
-                            document.getElementById('victory-modal').classList.remove('hidden');
-                        }
+                        collectHidingOne(o);
                     }
                 }
 
