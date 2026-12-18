@@ -1370,18 +1370,19 @@
             const letter = one.letter;
             if (!/^[a-z]$/i.test(letter)) return;
             let nearestDistance = Infinity;
-            autoTarget = null;
+            let nearestMatch = null;
             hidingOnes.forEach(candidate => {
-                if (candidate.collected || candidate.letter !== letter) return;
-                const distance = Math.hypot(candidate.x - player.x, candidate.z - player.z);
+                if (candidate === one || candidate.collected || candidate.letter !== letter) return;
+                const distance = Math.hypot(candidate.x - one.x, candidate.z - one.z);
                 if (distance < nearestDistance) {
                     nearestDistance = distance;
-                    autoTarget = candidate;
+                    nearestMatch = candidate;
                 }
             });
+            autoTarget = nearestMatch || one;
             if (autoTarget) {
                 const caseName = letter === letter.toUpperCase() ? 'uppercase' : 'lowercase';
-                equationPillEl.textContent = `Heading to the nearest ${caseName} ${letter}!`;
+                equationPillEl.textContent = `Heading to the nearest matching ${caseName} ${letter}!`;
             }
         }
 
@@ -1627,6 +1628,7 @@
             if (keys['KeyE']) camYaw -= 1.6 * dt;
 
             if (state.started && !state.mapOpen) {
+                const selectedAutoTarget = autoTarget;
                 if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
                 if (state.pulseTimer > 0) {
                     state.pulseTimer -= dt;
@@ -1729,7 +1731,8 @@
                     o.mesh.position.y = 1.2 + Math.sin(o.phase) * 0.35;
                     o.mesh.rotation.y += dt * 1.5;
 
-                    if (Math.hypot(player.x - o.x, player.z - o.z) < 4.5 && player.y < 6) {
+                    if ((!selectedAutoTarget || o === selectedAutoTarget) &&
+                        Math.hypot(player.x - o.x, player.z - o.z) < 4.5 && player.y < 6) {
                         collectHidingOne(o);
                     }
                 }
