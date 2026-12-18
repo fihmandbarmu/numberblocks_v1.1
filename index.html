@@ -257,7 +257,7 @@
                 Numberblocks 3D:<br><span class="text-red-500">1,999 Ones Hide &amp; Seek!</span>
             </h1>
             <p class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
-                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Click a lettered block or walk into it to collect it. Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!) and the remaining Ones <strong>run away</strong>—catch them before they escape! Press <strong>M</strong> anytime for the <strong>World Map</strong>.
+                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Click or tap a block's letter (uppercase or lowercase) to collect +1 and make that One disappear, or walk into it. Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!) and the remaining Ones <strong>run away</strong>—catch them before they escape! Press <strong>M</strong> anytime for the <strong>World Map</strong>.
             </p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700 bg-slate-100 p-3 rounded-2xl mb-5 text-left">
                 <div>🌻 Sunny Meadow</div>
@@ -1340,10 +1340,11 @@
         let isDraggingCam = false;
         let lastPointerX = 0;
         let lastPointerY = 0;
+        let pointerDownPosition = null;
         const clickRaycaster = new THREE.Raycaster();
         const clickPointer = new THREE.Vector2();
 
-        canvas.addEventListener('click', e => {
+        function collectOneAtPointer(e) {
             if (!state.started || state.mapOpen) return;
             const rect = canvas.getBoundingClientRect();
             clickPointer.set(
@@ -1354,7 +1355,7 @@
             const hit = clickRaycaster.intersectObjects(hidingGroup.children, false)[0];
             const one = hit?.object.userData.hidingOne;
             if (one) collectHidingOne(one);
-        });
+        }
 
         function triggerJump() {
             if (!state.started || state.mapOpen) return;
@@ -1431,8 +1432,19 @@
         canvas.addEventListener('pointerdown', e => {
             if (e.target.closest('#joystick-zone')) return;
             isDraggingCam = true;
+            pointerDownPosition = { x: e.clientX, y: e.clientY };
             lastPointerX = e.clientX;
             lastPointerY = e.clientY;
+        });
+
+        canvas.addEventListener('pointerup', e => {
+            if (!pointerDownPosition) return;
+            const distance = Math.hypot(
+                e.clientX - pointerDownPosition.x,
+                e.clientY - pointerDownPosition.y
+            );
+            pointerDownPosition = null;
+            if (distance <= 8) collectOneAtPointer(e);
         });
 
         window.addEventListener('pointermove', e => {
