@@ -257,7 +257,7 @@
                 Numberblocks 3D:<br><span class="text-red-500">1,999 Ones Hide &amp; Seek!</span>
             </h1>
             <p class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
-                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Click or tap a block's letter (uppercase or lowercase) to collect +1 and make that One disappear, or walk into it. Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!) and the remaining Ones <strong>run away</strong>—catch them before they escape! Press <strong>M</strong> anytime for the <strong>World Map</strong>.
+                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Click a letter to move to and collect the nearest matching letter with the same case (A→A, a→a). Shift-click away from a letter to release <strong>3 runaway Ones</strong>. Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!). Press <strong>M</strong> anytime for the <strong>World Map</strong>.
             </p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700 bg-slate-100 p-3 rounded-2xl mb-5 text-left">
                 <div>🌻 Sunny Meadow</div>
@@ -941,8 +941,10 @@
                 for (let i = 0; i < zDef.count; i++) {
                     const x = zDef.xMin + 35 + rand() * (zDef.xMax - zDef.xMin - 70);
                     const z = zDef.zMin + 35 + rand() * (zDef.zMax - zDef.zMin - 70);
-                    const letterIndex = (idCounter - 1) % alphabet.length;
-                    const caseOffset = idCounter % 2 === 0 ? alphabet.length : 0;
+                    const letterIndex = Math.floor((idCounter - 1) / 2) % alphabet.length;
+                    const isLowercase = idCounter % 2 === 0;
+                    const caseOffset = isLowercase ? alphabet.length : 0;
+                    const letter = isLowercase ? alphabet[letterIndex].toLowerCase() : alphabet[letterIndex];
                     const mesh = new THREE.Mesh(oneCubeGeom, oneMaterials[letterIndex + caseOffset]);
                     mesh.position.set(x, 1.2, z);
                     mesh.castShadow = true;
@@ -950,6 +952,7 @@
                     const one = {
                         id: idCounter++,
                         zoneId: zDef.id,
+                        letter,
                         x,
                         z,
                         collected: false,
@@ -1012,6 +1015,7 @@
             pulseTimer: 0,
             giggleTimer: 2.5
         };
+        let autoTarget = null;
 
         const player = {
             x: 0,
@@ -1119,6 +1123,7 @@
 
         function collectHidingOne(one) {
             if (one.collected) return;
+            if (autoTarget === one) autoTarget = null;
             one.collected = true;
             hidingGroup.remove(one.mesh);
             state.count += 1;
@@ -1354,7 +1359,30 @@
             clickRaycaster.setFromCamera(clickPointer, camera);
             const hit = clickRaycaster.intersectObjects(hidingGroup.children, false)[0];
             const one = hit?.object.userData.hidingOne;
-            if (one) collectHidingOne(one);
+            if (!one) {
+                if (e.shiftKey) {
+                    spawnRunawayOnes(3);
+                    equationPillEl.textContent = '3 runaway Ones appeared!';
+                }
+                return;
+            }
+
+            const letter = one.letter;
+            if (!/^[a-z]$/i.test(letter)) return;
+            let nearestDistance = Infinity;
+            autoTarget = null;
+            hidingOnes.forEach(candidate => {
+                if (candidate.collected || candidate.letter !== letter) return;
+                const distance = Math.hypot(candidate.x - player.x, candidate.z - player.z);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    autoTarget = candidate;
+                }
+            });
+            if (autoTarget) {
+                const caseName = letter === letter.toUpperCase() ? 'uppercase' : 'lowercase';
+                equationPillEl.textContent = `Heading to the nearest ${caseName} ${letter}!`;
+            }
         }
 
         function triggerJump() {
@@ -1540,6 +1568,7 @@
             state.onesFound = 0;
             state.celebrating = false;
             state.bumpCooldown = 0;
+            autoTarget = null;
             player.x = 0;
             player.y = 0;
             player.z = 0;
@@ -1626,6 +1655,23 @@
 
                 let wishX = forwardX * moveForward + rightX * moveRight;
                 let wishZ = forwardZ * moveForward + rightZ * moveRight;
+                if (autoTarget && !autoTarget.collected) {
+                    const dx = autoTarget.x - player.x;
+                    const dz = autoTarget.z - player.z;
+                    const distance = Math.hypot(dx, dz);
+                    if (distance < 4.5) {
+                        const target = autoTarget;
+                        autoTarget = null;
+                        collectHidingOne(target);
+                        wishX = 0;
+                        wishZ = 0;
+                    } else {
+                        wishX = dx / distance;
+                        wishZ = dz / distance;
+                    }
+                } else {
+                    autoTarget = null;
+                }
                 const wishLen = Math.hypot(wishX, wishZ);
                 if (wishLen > 0) {
                     wishX /= wishLen;
