@@ -72,9 +72,6 @@
         .hundred-cell.filled {
             transform: scale(1.04);
         }
-        #joystick-zone {
-            touch-action: none;
-        }
     </style>
 </head>
 <body>
@@ -142,11 +139,11 @@
 
             <!-- Action Buttons (Map, Giggle Pulse, Sound, Reset) -->
             <div class="flex flex-col gap-1.5">
-                <button id="btn-map" title="World Map (Press M)" class="numberblock-btn bg-emerald-500 hover:bg-emerald-400 text-white border-b-4 border-emerald-700 font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl shadow-lg flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer">
+                <button id="btn-map" title="World Map" class="numberblock-btn bg-emerald-500 hover:bg-emerald-400 text-white border-b-4 border-emerald-700 font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl shadow-lg flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer">
                     <span class="text-base sm:text-lg">🌍</span>
-                    <span>Map (M)</span>
+                    <span>Map</span>
                 </button>
-                <button id="btn-hint" title="Giggle Pulse Radar (Press H)" class="numberblock-btn bg-yellow-400 hover:bg-yellow-300 text-yellow-950 border-b-4 border-yellow-600 font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl shadow-lg flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer">
+                <button id="btn-hint" title="Giggle Pulse Radar" class="numberblock-btn bg-yellow-400 hover:bg-yellow-300 text-yellow-950 border-b-4 border-yellow-600 font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl shadow-lg flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer">
                     <span class="text-base sm:text-lg">📡</span>
                     <span id="radar-btn-label">Giggle Pulse</span>
                 </button>
@@ -164,22 +161,11 @@
 
     <!-- Bottom Controls Helper & Touch Controls -->
     <div class="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex items-end justify-between pointer-events-none z-20">
-        <!-- Touch Joystick -->
-        <div id="joystick-zone" class="pointer-events-auto relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-white/35 backdrop-blur-sm border-4 border-white/70 flex items-center justify-center shadow-lg md:opacity-75 hover:opacity-100 transition-opacity">
-            <div id="joystick-knob" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-500 border-4 border-white shadow-md transform translate-x-0 translate-y-0"></div>
-        </div>
-
         <!-- Center Desktop Hint Pill -->
         <div class="hidden md:flex items-center gap-2.5 bg-white/90 backdrop-blur-md px-4 py-2 rounded-full border-2 border-white shadow-md text-slate-700 font-semibold text-xs lg:text-sm">
-            <span>🎮 <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">WASD</kbd> Move</span>
+            <span>🔤 Type a letter to find that same-case block</span>
             <span>•</span>
-            <span>⚡ <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">Shift</kbd> Sprint</span>
-            <span>•</span>
-            <span>⬆️ <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">Space</kbd> Triple Jump (×3)</span>
-            <span>•</span>
-            <span>🌍 <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">M</kbd> World Map</span>
-            <span>•</span>
-            <span>📡 <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">H</kbd> Pulse</span>
+            <span>⬆️ <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">Space</kbd> Jump</span>
         </div>
 
         <!-- Right Touch Buttons: Sprint + Triple Jump -->
@@ -257,7 +243,7 @@
                 Numberblocks 3D:<br><span class="text-red-500">1,999 Ones Hide &amp; Seek!</span>
             </h1>
             <p class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
-                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Click a letter to move to and collect the nearest matching letter with the same case (A→A, a→a). Shift-click away from a letter to release <strong>3 runaway Ones</strong>. Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!). Press <strong>M</strong> anytime for the <strong>World Map</strong>.
+                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Type a letter to fly to and collect the nearest block with the exact same letter and case (A finds A; a finds a) for <strong>+1</strong>. Click a lettered block to practice it too. Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!).
             </p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700 bg-slate-100 p-3 rounded-2xl mb-5 text-left">
                 <div>🌻 Sunny Meadow</div>
@@ -1386,6 +1372,25 @@
             }
         }
 
+        function targetNearestLetter(letter) {
+            let nearestDistance = Infinity;
+            autoTarget = null;
+            hidingOnes.forEach(one => {
+                if (one.collected || one.letter !== letter) return;
+                const distance = Math.hypot(one.x - player.x, one.z - player.z);
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    autoTarget = one;
+                }
+            });
+
+            if (autoTarget) {
+                equationPillEl.textContent = `Heading to the nearest ${letter === letter.toUpperCase() ? 'uppercase' : 'lowercase'} ${letter}!`;
+            } else {
+                equationPillEl.textContent = `No ${letter === letter.toUpperCase() ? 'uppercase' : 'lowercase'} ${letter} blocks left!`;
+            }
+        }
+
         function triggerJump() {
             if (!state.started || state.mapOpen) return;
             if (player.jumpsUsed < player.maxJumps) {
@@ -1434,22 +1439,18 @@
             const code = e.code;
             keys[code] = true;
 
-            if (code === 'KeyM') {
-                e.preventDefault();
-                toggleWorldMap();
-                return;
-            }
             if (code === 'Escape' && state.mapOpen) {
                 toggleWorldMap(false);
                 return;
             }
             if (!state.started || state.mapOpen) return;
 
-            if (code === 'Space') {
+            if (/^[a-z]$/i.test(e.key)) {
+                e.preventDefault();
+                if (!e.repeat) targetNearestLetter(e.key);
+            } else if (code === 'Space') {
                 e.preventDefault();
                 triggerJump();
-            } else if (code === 'KeyH') {
-                triggerGigglePulse();
             }
         });
 
@@ -1459,7 +1460,6 @@
 
         // Camera drag & wheel
         canvas.addEventListener('pointerdown', e => {
-            if (e.target.closest('#joystick-zone')) return;
             isDraggingCam = true;
             pointerDownPosition = { x: e.clientX, y: e.clientY };
             lastPointerX = e.clientX;
@@ -1494,51 +1494,6 @@
             e.preventDefault();
             camDist = Math.max(10, Math.min(85, camDist + e.deltaY * 0.025));
         }, { passive: false });
-
-        // Joystick
-        const joystickZone = document.getElementById('joystick-zone');
-        const joystickKnob = document.getElementById('joystick-knob');
-        let joyActive = false;
-        let joyVec = { x: 0, y: 0 };
-
-        function updateJoystick(clientX, clientY) {
-            const rect = joystickZone.getBoundingClientRect();
-            const cx = rect.left + rect.width / 2;
-            const cy = rect.top + rect.height / 2;
-            const maxR = rect.width * 0.36;
-            let dx = clientX - cx;
-            let dy = clientY - cy;
-            const dist = Math.hypot(dx, dy);
-            if (dist > maxR) {
-                dx = (dx / dist) * maxR;
-                dy = (dy / dist) * maxR;
-            }
-            joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-            joyVec.x = dx / maxR;
-            joyVec.y = dy / maxR;
-        }
-
-        joystickZone.addEventListener('pointerdown', e => {
-            e.stopPropagation();
-            joyActive = true;
-            joystickZone.setPointerCapture(e.pointerId);
-            updateJoystick(e.clientX, e.clientY);
-        });
-
-        joystickZone.addEventListener('pointermove', e => {
-            if (!joyActive) return;
-            updateJoystick(e.clientX, e.clientY);
-        });
-
-        function resetJoystick() {
-            joyActive = false;
-            joyVec.x = 0;
-            joyVec.y = 0;
-            joystickKnob.style.transform = 'translate(0px, 0px)';
-        }
-
-        joystickZone.addEventListener('pointerup', resetJoystick);
-        joystickZone.addEventListener('pointercancel', resetJoystick);
 
         // UI Buttons
         document.getElementById('btn-jump').addEventListener('click', triggerJump);
@@ -1624,9 +1579,6 @@
             const dt = Math.min(0.05, (now - lastTime) / 1000);
             lastTime = now;
 
-            if (keys['KeyQ']) camYaw += 1.6 * dt;
-            if (keys['KeyE']) camYaw -= 1.6 * dt;
-
             if (state.started && !state.mapOpen) {
                 const selectedAutoTarget = autoTarget;
                 if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
@@ -1635,28 +1587,11 @@
                     if (state.pulseTimer <= 0) pulsePillEl.classList.add('hidden');
                 }
 
-                let moveForward = 0;
-                let moveRight = 0;
-                if (keys['KeyW']) moveForward += 1;
-                if (keys['KeyS']) moveForward -= 1;
-                if (keys['KeyD']) moveRight += 1;
-                if (keys['KeyA']) moveRight -= 1;
-
-                if (Math.hypot(joyVec.x, joyVec.y) > 0.08) {
-                    moveRight += joyVec.x;
-                    moveForward -= joyVec.y;
-                }
-
                 const sprinting = sprintHeld || keys['ShiftLeft'] || keys['ShiftRight'];
                 const speed = sprinting ? 64 : 38;
 
-                const forwardX = -Math.sin(camYaw);
-                const forwardZ = -Math.cos(camYaw);
-                const rightX = Math.cos(camYaw);
-                const rightZ = -Math.sin(camYaw);
-
-                let wishX = forwardX * moveForward + rightX * moveRight;
-                let wishZ = forwardZ * moveForward + rightZ * moveRight;
+                let wishX = 0;
+                let wishZ = 0;
                 if (autoTarget && !autoTarget.collected) {
                     const dx = autoTarget.x - player.x;
                     const dz = autoTarget.z - player.z;
