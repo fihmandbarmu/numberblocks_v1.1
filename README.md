@@ -1,2 +1,4 @@
 # numberblocks_v1.1
-This is my version 1.1 of the numberblocks chase app the links of the other version are in the readme
+These are the links of my numberblock apps:
+https://fihmandbarmu.github.io/numberblocks_v1.0/
+https://fihmandbarmu.github.io/numberblocks_v1.2/
