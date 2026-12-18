@@ -1606,10 +1606,10 @@
 
                 let moveForward = 0;
                 let moveRight = 0;
-                if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
-                if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
-                if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
-                if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+                if (keys['KeyW']) moveForward += 1;
+                if (keys['KeyS']) moveForward -= 1;
+                if (keys['KeyD']) moveRight += 1;
+                if (keys['KeyA']) moveRight -= 1;
 
                 if (Math.hypot(joyVec.x, joyVec.y) > 0.08) {
                     moveRight += joyVec.x;
